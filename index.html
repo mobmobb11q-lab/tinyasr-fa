@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="تبدیل صوت به متن آفلاین دوزبانه انگلیسی–فارسی (en-fa) با موتور TinyASR">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>TinyASR · انگلیسی–فارسی آفلاین</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #162033;
+      --line: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 16px 14px 32px;
+    }
+    main {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 2px 4px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      line-height: 1.3;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-top: 2px;
+    }
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+    }
+    .badge.warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .row.spread { justify-content: space-between; }
+    button, label.btn {
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 10px 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    button:active, label.btn:active { transform: scale(0.98); }
+    button:disabled, label.btn.disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #062133;
+      flex: 1 1 auto;
+    }
+    button.rec {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #052e16;
+      flex: 1 1 160px;
+    }
+    button.rec.on {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.82rem;
+      min-height: 36px;
+      padding: 6px 10px;
+    }
+    label.btn input { display: none; }
+    .lang-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--card-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .lang-toggle button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 0.86rem;
+    }
+    .lang-toggle button.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    progress {
+      width: 100%;
+      height: 8px;
+      accent-color: var(--accent);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    #status {
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    #dlText {
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #out {
+      min-height: 190px;
+      max-height: 46svh;
+      overflow-y: auto;
+      background: var(--card-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 1rem;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+    }
+    #out .empty { color: var(--muted); font-size: 0.9rem; }
+    #out .tail { color: var(--muted); }
+    audio { width: 100%; height: 40px; display: none; }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.6;
+      text-align: center;
+      margin: 2px 0 0;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <img src="./icon.svg" alt="TinyASR">
+      <div>
+        <h1>TinyASR · انگلیسی–فارسی</h1>
+        <div class="sub">مدل دوزبانه <code>en-fa</code> · پردازش روی گوشی</div>
+      </div>
+    </div>
+    <span id="offlineBadge" class="badge warn">نیاز به دانلود</span>
+  </header>
+
+  <section class="card" id="cacheCard">
+    <div class="row spread">
+      <div style="font-size:0.86rem;line-height:1.5">
+        <strong>بستهٔ آفلاین (~۳۱ MB)</strong>
+        <div class="sub" id="cacheInfo">شامل مدل en-fa.tzf.gz، Silero VAD و tinypar</div>
+      </div>
+      <button id="delCacheBtn" class="ghost" hidden>حذف کش</button>
+    </div>
+    <button id="dlBtn" class="primary">دانلود و ذخیره برای آفلاین (۳۱ MB)</button>
+    <div id="dlWrap" hidden>
+      <div id="dlText"><span id="dlLabel">در حال آماده‌سازی…</span><span id="dlPct">۰٪</span></div>
+      <progress id="dlProg" value="0" max="1"></progress>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="lang-toggle" role="tablist" aria-label="زبان تشخیص">
+      <button type="button" id="langFa" class="active" data-lang="fa">فارسی (fa)</button>
+      <button type="button" id="langEn" data-lang="en">English (en)</button>
+    </div>
+    <div class="row">
+      <button id="micBtn" class="rec" disabled>● ضبط زنده</button>
+      <label class="btn disabled" id="fileLabel">
+        آپلود صوت
+        <input type="file" id="fileInput" accept="audio/*,video/*" disabled>
+      </label>
+    </div>
+    <div id="status">در حال بارگذاری موتور WebAssembly…</div>
+    <audio id="player" controls></audio>
+    <div id="out" dir="auto"><span class="empty">متن تبدیل‌شده این‌جا نمایش داده می‌شود. پس از یک‌بار دانلود، حتی در حالت پرواز هم کار می‌کند.</span></div>
+    <div class="row spread">
+      <div class="row">
+        <button id="copyBtn" class="ghost" disabled>کپی متن</button>
+        <button id="clearBtn" class="ghost" disabled>پاک کردن</button>
+      </div>
+      <button id="saveWavBtn" class="ghost" hidden>دانلود WAV</button>
+    </div>
+  </section>
+
+  <p class="hint">برای استفادهٔ بدون اینترنت روی اندروید: یک‌بار «دانلود و ذخیره برای آفلاین» را بزن و سپس از منوی کروم گزینهٔ <strong>Add to Home screen</strong> را انتخاب کن. ضبط زنده نیازمند HTTPS است.</p>
+</main>
+
+<script id="threads-src" type="text/plain">
+let MEM, H = 0, ctl, runTask;
+const mem = () => new Uint8Array(MEM.buffer);
+function str(p) {
+  if (!p) return null;
+  const m = mem();
+  let e = p;
+  while (m[e]) e++;
+  return new TextDecoder().decode(m.slice(p, e));
+}
+const SPIN = 2000;
+function parallel_for(n, task, ctx) {
+  ctl[1] = n; ctl[4] = task; ctl[5] = ctx;
+  Atomics.store(ctl, 2, 0); Atomics.store(ctl, 3, 0);
+  Atomics.add(ctl, 0, 1); Atomics.notify(ctl, 0);
+  for (;;) {
+    const i = Atomics.add(ctl, 2, 1);
+    if (i >= n) break;
+    runTask(task, ctx, i);
+  }
+  for (let k = 0, done; (done = Atomics.load(ctl, 3)) < H; k++) {
+    if (k > SPIN) Atomics.wait(ctl, 3, done, 1);
+  }
+}
+async function instantiate(m, name) {
+  const now = () => performance.now() / 1000;
+  if (m.mt && m.threads > 1 && self.crossOriginIsolated && typeof SharedArrayBuffer === "function") {
+    const helpers = [];
+    let src, timeout;
+    try {
+      MEM = new WebAssembly.Memory({ initial: 1024, maximum: 16384, shared: true });
+      ctl = new Int32Array(new SharedArrayBuffer(64));
+      const mod = new WebAssembly.Module(m.mt);
+      const ex = new WebAssembly.Instance(mod, { env: { memory: MEM, now, parallel_for } }).exports;
+      runTask = ex[name + "_web_task"];
+      if (!runTask) throw new Error("not a threaded build");
+      const STACK = 1 << 20, alloc = ex[name + "_alloc"];
+      src = URL.createObjectURL(new Blob([m.helper], { type: "text/javascript" }));
+      await new Promise((resolve, reject) => {
+        let up = 0;
+        timeout = setTimeout(() => reject(new Error("helper startup timed out")), 10000);
+        for (let k = 1; k < m.threads; k++) {
+          const w = new Worker(src);
+          helpers.push(w);
+          w.onerror = w.onmessageerror = e => { e.preventDefault(); reject(e); };
+          w.onmessage = () => { if (++up === m.threads - 1) resolve(); };
+          w.postMessage({ mod, name, memory: MEM, ctl, top: alloc(STACK) + STACK, tls: alloc(ex.__tls_size.value), spin: SPIN });
+        }
+      });
+      H = helpers.length;
+      for (const w of helpers) w.onerror = w.onmessageerror = w.onmessage = null;
+      return ex;
+    } catch (err) {
+      helpers.forEach(w => w.terminate());
+      runTask = null;
+      console.warn(name + ": using single thread", err);
+    } finally {
+      clearTimeout(timeout);
+      if (src) URL.revokeObjectURL(src);
+    }
+  }
+  const ex = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), { env: { now } }).exports;
+  MEM = ex.memory;
+  return ex;
+}
+</script>
+
+<script id="worker-src" type="text/plain">
+let x = null;
+const models = {};
+const BEAM = 1;
+let S = 0, M = 0;
+function put(b) { const p = x.tinyasr_alloc(b.length); mem().set(b, p); return [p, b.length]; }
+function cstr(s) { return put(new TextEncoder().encode(s + "\0")); }
+function free([p, n]) { x.tinyasr_dealloc(p, n); }
+function withPcm(a, f) {
+  const p = x.tinyasr_alloc(a.length * 4);
+  new Float32Array(MEM.buffer, p, a.length).set(a);
+  try { return f(p); } finally { x.tinyasr_dealloc(p, a.length * 4); }
+}
+let vad = null, para = null;
+
+function load(file, buf) {
+  if (models[file]) return;
+  const a = put(new Uint8Array(buf)), v = put(vad), err = x.tinyasr_alloc(256);
+  const m = x.tinyasr_load(a[0], a[1], v[0], v[1], err, 256);
+  free(a); free(v);
+  const e = str(err); x.tinyasr_dealloc(err, 256);
+  if (!m) throw new Error(e || "could not load " + file);
+  if (para) {
+    const pb = put(para), pe = x.tinyasr_alloc(256);
+    x.tinyasr_set_para(m, pb[0], pb[1], pe, 256);
+    free(pb); x.tinyasr_dealloc(pe, 256);
+  }
+  if (H) x.tinyasr_set_parallel_for(m, x.tinyasr_web_parallel_for(), 0, H + 1);
+  models[file] = m;
+}
+function create(make, lang) {
+  const l = cstr(lang || ""), err = x.tinyasr_alloc(512);
+  mem()[err] = 0;
+  const p = make(l[0], err, 512), e = str(err);
+  free(l); x.tinyasr_dealloc(err, 512);
+  if (!p) throw new Error(e || "could not start recognition");
+  return p;
+}
+const newSession = lang => create((l, err, n) => x.tinyasr_session_new(M, l, x.tinyasr_clock(), BEAM, 0, err, n), lang);
+function stop() {
+  if (!S) return;
+  postMessage({ type: "events", ev: JSON.parse(str(x.tinyasr_session_finish(S))) });
+  x.tinyasr_session_free(S); S = 0;
+}
+
+onmessage = async ev => {
+  const m = ev.data;
+  try {
+    if (m.type === "init") {
+      vad = new Uint8Array(m.vad);
+      para = m.para ? new Uint8Array(m.para) : null;
+      x = await instantiate(m, "tinyasr");
+      postMessage({ type: "ready", threads: H + 1 });
+    } else if (m.type === "model") {
+      load(m.file, m.buf);
+      postMessage({ type: "loaded", file: m.file });
+    } else if (m.type === "start") {
+      stop();
+      M = models[m.file];
+      S = newSession(m.lang);
+    } else if (m.type === "audio") {
+      if (S) postMessage({ type: "events", ev: JSON.parse(str(withPcm(m.x, p => x.tinyasr_session_push(S, p, m.x.length)))) });
+    } else if (m.type === "stop") {
+      stop(); postMessage({ type: "stopped" });
+    } else if (m.type === "file") {
+      stop();
+      const t = performance.now();
+      const totalSec = m.x.length / 16000;
+      const f = create((l, err, n) => x.tinyasr_file_new(models[m.file], l, BEAM, err, n), m.lang);
+      const drain = () => {
+        for (let r; (r = x.tinyasr_file_next(f));) {
+          postMessage({ type: "events", ev: [{ type: "commit", words: JSON.parse(str(r)) }] });
+          postMessage({ type: "progress", done: totalSec > 0 ? Math.min(1, x.tinyasr_file_position(f) / totalSec) : 1 });
+        }
+      };
+      for (let off = 0; off < m.x.length; off += 80000) {
+        const ch = m.x.subarray(off, Math.min(off + 80000, m.x.length));
+        withPcm(ch, p => x.tinyasr_file_push(f, p, ch.length));
+        drain();
+      }
+      x.tinyasr_file_finish(f);
+      drain();
+      x.tinyasr_file_free(f);
+      const rtf = totalSec > 0 ? (performance.now() - t) / 1000 / totalSec : 1;
+      postMessage({ type: "filedone", rtf });
+    }
+  } catch (err) {
+    postMessage({ type: "error", text: String(err && err.stack || err) });
+  }
+};
+</script>
+
+<script id="helper-src" type="text/plain">
+onmessage = ev => {
+  const w = ev.data;
+  const e = new WebAssembly.Instance(w.mod, {
+    env: {
+      memory: w.memory,
+      now: () => performance.now() / 1000,
+      parallel_for: () => { throw new Error("nested parallel step"); },
+    },
+  }).exports;
+  e.__stack_pointer.value = w.top;
+  e.__wasm_init_tls(w.tls);
+  postMessage("up");
+  const ctl = w.ctl, runTask = e[w.name + "_web_task"];
+  let seen = 0;
+  for (;;) {
+    for (let k = 0; Atomics.load(ctl, 0) === seen; k++) {
+      if (k > w.spin) Atomics.wait(ctl, 0, seen);
+    }
+    seen = Atomics.load(ctl, 0);
+    const n = ctl[1], task = ctl[4], ctx = ctl[5];
+    for (;;) {
+      const i = Atomics.add(ctl, 2, 1);
+      if (i >= n) break;
+      runTask(task, ctx, i);
+    }
+    Atomics.add(ctl, 3, 1);
+    Atomics.notify(ctl, 3);
+  }
+};
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+const MODEL_CACHE = "tinyasr-fa-models-v1";
+const MODEL_FILE = "en-fa.tzf.gz";
+const ASSETS = [
+  { name: "en-fa.tzf.gz", approxBytes: 30111631, label: "مدل انگلیسی–فارسی (en-fa)" },
+  { name: "silero_vad.onnx.gz", approxBytes: 1936861, label: "تشخیص گفتار (Silero VAD)" },
+  { name: "tinypar.tpar.gz", approxBytes: 714826, label: "پاراگراف‌بندی (tinypar)" },
+];
+const TOTAL_APPROX = ASSETS.reduce((s, a) => s + a.approxBytes, 0);
+const HF_BASE = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/";
+const hasSW = () => Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
+const assetUrl = name => hasSW() ? new URL(`./__models__/${name}`, location.href).href : HF_BASE + name;
+
+const setStatus = s => { $("status").textContent = s; };
+let currentLang = "fa";
+let worker = null;
+let engineReady = false;
+let modelLoaded = false;
+let modelLoading = false;
+let recording = null;
+let recAudio = [];
+let paras = [[]];
+let openW = [];
+let tail = [];
+let busyState = false;
+
+function setBusy(b) {
+  busyState = b;
+  const ok = engineReady && modelLoaded && !b;
+  $("micBtn").disabled = recording ? false : !ok;
+  $("fileInput").disabled = !ok;
+  $("fileLabel").classList.toggle("disabled", !ok);
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  $("langFa").classList.toggle("active", lang === "fa");
+  $("langEn").classList.toggle("active", lang === "en");
+  $("out").dir = lang === "fa" ? "rtl" : "ltr";
+}
+$("langFa").onclick = () => setLang("fa");
+$("langEn").onclick = () => setLang("en");
+
+function joinWords(ws) {
+  return ws.map((w, i) => (w.text === "\n" || w.text === "\n\n") ? w.text : ((i && !w.join ? " " : "") + w.text)).join("");
+}
+function renderOut() {
+  const frozenText = paras.filter(p => p.length).map(joinWords).join("\n\n");
+  const openText = openW.length ? ((frozenText && !openW[0].join ? " " : "") + joinWords(openW)) : "";
+  const tailText = tail.length ? (((frozenText || openText) && !tail[0].join ? " " : "") + joinWords(tail)) : "";
+  const full = frozenText + openText + tailText;
+  const out = $("out");
+  if (!full) {
+    out.innerHTML = '<span class="empty">متن تبدیل‌شده این‌جا نمایش داده می‌شود. پس از یک‌بار دانلود، حتی در حالت پرواز هم کار می‌کند.</span>';
+    $("copyBtn").disabled = true;
+    $("clearBtn").disabled = true;
+    return;
+  }
+  out.textContent = "";
+  out.append(document.createTextNode(frozenText + openText));
+  if (tailText) {
+    const t = document.createElement("span");
+    t.className = "tail";
+    t.textContent = tailText;
+    out.append(t);
+  }
+  out.scrollTop = out.scrollHeight;
+  $("copyBtn").disabled = false;
+  $("clearBtn").disabled = false;
+}
+function newPara() {
+  if (paras[paras.length - 1].length) paras.push([]);
+}
+$("clearBtn").onclick = () => {
+  paras = [[]]; openW = []; tail = [];
+  renderOut();
+  setStatus(modelLoaded ? "آماده است." : "ابتدا بستهٔ آفلاین را دانلود کنید.");
+};
+$("copyBtn").onclick = async () => {
+  const txt = $("out").textContent.trim();
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    setStatus("متن کپی شد.");
+  } catch {
+    setStatus("کپی خودکار انجام نشد؛ متن را دستی انتخاب و کپی کنید.");
+  }
+};
+
+async function gunzip(buf) {
+  const b = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
+async function getWasm(name) {
+  const tryFetch = async url => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`${url}: ${r.status}`);
+    return r.arrayBuffer();
+  };
+  try {
+    const rel = await tryFetch(`./wasm/${name}-relaxed.wasm`);
+    if (WebAssembly.validate(rel)) return rel;
+  } catch {}
+  return tryFetch(`./wasm/${name}.wasm`);
+}
+
+function makeWorker() {
+  const src = URL.createObjectURL(new Blob([$("threads-src").textContent, $("worker-src").textContent], { type: "text/javascript" }));
+  const w = new Worker(src);
+  const release = () => URL.revokeObjectURL(src);
+  w.addEventListener("message", release, { once: true });
+  w.addEventListener("error", release, { once: true });
+  return w;
+}
+
+async function cachedCount() {
+  if (!("caches" in window)) return 0;
+  const cache = await caches.open(MODEL_CACHE);
+  let found = 0;
+  for (const a of ASSETS) {
+    const hit = (await cache.match(assetUrl(a.name))) || (await cache.match(new URL(`./__models__/${a.name}`, location.href).href));
+    if (hit) found++;
+  }
+  return found;
+}
+
+async function updateBadge() {
+  const n = await cachedCount();
+  const badge = $("offlineBadge");
+  if (n === ASSETS.length) {
+    badge.textContent = "آفلاین آماده ✓";
+    badge.className = "badge ok";
+    $("dlBtn").textContent = "بستهٔ آفلاین ذخیره شده (آماده)";
+    $("delCacheBtn").hidden = false;
+    $("cacheInfo").textContent = "همهٔ فایل‌ها روی حافظهٔ این گوشی ذخیره شده‌اند.";
+    return true;
+  }
+  badge.textContent = n > 0 ? `ناقص (${n}/${ASSETS.length})` : "نیاز به دانلود";
+  badge.className = "badge warn";
+  $("dlBtn").textContent = "دانلود و ذخیره برای آفلاین (۳۱ MB)";
+  $("delCacheBtn").hidden = n === 0;
+  $("cacheInfo").textContent = "شامل مدل en-fa.tzf.gz، Silero VAD و tinypar";
+  return false;
+}
+
+async function fetchAndCache(asset, onProgress) {
+  const cache = ("caches" in window) ? await caches.open(MODEL_CACHE) : null;
+  const key = new URL(`./__models__/${asset.name}`, location.href).href;
+  if (cache) {
+    const hit = (await cache.match(key)) || (await cache.match(HF_BASE + asset.name));
+    if (hit) {
+      const buf = await hit.arrayBuffer();
+      onProgress(buf.byteLength, buf.byteLength);
+      return buf;
+    }
+  }
+  const url = assetUrl(asset.name);
+  const res = await fetch(url, { mode: "cors", credentials: "omit" });
+  if (!res.ok) throw new Error(`${asset.name}: HTTP ${res.status}`);
+  const total = Number(res.headers.get("content-length")) || asset.approxBytes;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.length;
+    onProgress(got, total);
+  }
+  const blob = new Blob(chunks, { type: "application/gzip" });
+  if (cache) {
+    await cache.put(key, new Response(blob, {
+      status: 200,
+      headers: { "Content-Type": "application/gzip", "Content-Length": String(blob.size) },
+    }));
+  }
+  return blob.arrayBuffer();
+}
+
+async function ensureEngineAndModel(userTriggered) {
+  if (modelLoading) return;
+  modelLoading = true;
+  $("dlBtn").disabled = true;
+  $("dlWrap").hidden = false;
+  try {
+    let doneBytes = 0;
+    const buffers = {};
+    for (const asset of ASSETS) {
+      $("dlLabel").textContent = `دانلود ${asset.label}…`;
+      const baseDone = doneBytes;
+      buffers[asset.name] = await fetchAndCache(asset, (got, total) => {
+        const cur = Math.min(TOTAL_APPROX, baseDone + got);
+        const pct = Math.min(1, cur / TOTAL_APPROX);
+        $("dlProg").value = pct;
+        $("dlPct").textContent = `${Math.round(pct * 100)}% (${(cur / 1e6).toFixed(1)} MB)`;
+      });
+      doneBytes += asset.approxBytes;
+    }
+    $("dlLabel").textContent = "در حال راه‌اندازی مدل روی حافظه…";
+    $("dlProg").value = 1;
+    $("dlPct").textContent = "۱۰۰٪";
+
+    const vad = await gunzip(buffers["silero_vad.onnx.gz"]);
+    const para = await gunzip(buffers["tinypar.tpar.gz"]).catch(() => null);
+    const modelBuf = await gunzip(buffers[MODEL_FILE]);
+
+    if (!engineReady) {
+      const threads = self.crossOriginIsolated && typeof SharedArrayBuffer === "function"
+        ? Math.min(4, navigator.hardwareConcurrency || 1)
+        : 1;
+      const [wasm, mt] = await Promise.all([
+        getWasm("tinyasr"),
+        threads > 1 ? getWasm("tinyasr-mt").catch(() => null) : null,
+      ]);
+      worker = makeWorker();
+      await new Promise((resolve, reject) => {
+        worker.onmessage = ev => {
+          const m = ev.data;
+          if (m.type === "ready") {
+            engineReady = true;
+            resolve(m);
+          } else if (m.type === "loaded") {
+            modelLoaded = true;
+            onModelReady();
+          } else if (m.type === "events") {
+            for (const e of m.ev) {
+              if (e.type === "commit") { paras[paras.length - 1].push(...e.words); openW = []; tail = []; }
+              else if (e.type === "replace") { const cur = paras[paras.length - 1]; cur.splice(0, cur.length, ...e.words); openW = []; tail = []; }
+              else if (e.type === "partial") { openW = e.open; tail = e.tail; }
+            }
+            renderOut();
+          } else if (m.type === "progress") {
+            setStatus(`در حال تبدیل فایل… ${Math.round(m.done * 100)}%`);
+          } else if (m.type === "filedone") {
+            setBusy(false);
+            setStatus(`انجام شد (${(1 / Math.max(m.rtf, 0.001)).toFixed(1)}× سریع‌تر از لحظه‌ای).`);
+          } else if (m.type === "error") {
+            setBusy(false);
+            setStatus("خطا: " + m.text);
+            reject(new Error(m.text));
+          }
+        };
+        worker.postMessage(
+          { type: "init", wasm, vad, para, mt, threads, helper: $("helper-src").textContent },
+          [wasm, vad].concat(para ? [para] : []).concat(mt ? [mt] : []),
+        );
+      });
+    }
+    if (!modelLoaded) {
+      worker.postMessage({ type: "model", file: MODEL_FILE, buf: modelBuf }, [modelBuf]);
+    } else {
+      onModelReady();
+    }
+    await updateBadge();
+  } catch (err) {
+    setStatus(userTriggered ? `خطا در دانلود یا بارگذاری: ${err.message}` : "برای شروع روی «دانلود و ذخیره برای آفلاین» بزنید.");
+  } finally {
+    modelLoading = false;
+    $("dlBtn").disabled = false;
+  }
+}
+
+function onModelReady() {
+  $("dlWrap").hidden = true;
+  setBusy(false);
+  setStatus("آماده است — دکمهٔ ضبط زنده را بزنید یا فایل صوتی آپلود کنید.");
+}
+
+$("dlBtn").onclick = () => ensureEngineAndModel(true);
+$("delCacheBtn").onclick = async () => {
+  if ("caches" in window) await caches.delete(MODEL_CACHE);
+  modelLoaded = false;
+  setBusy(false);
+  await updateBadge();
+  setStatus("کش آفلاین پاک شد.");
+};
+
+async function openMic(onChunk) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const ctx = new AudioContext();
+  const proc = `class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.t=0;this.p=0;this.q=0;this.o=[]}
+process(i){const c=i[0][0];if(!c)return true;const r=this.r,n=c.length,x=new Float32Array(n);
+for(let j=0;j<n;j++){const a=j>0?c[j-1]:this.p,b=c[j],d=j+1<n?c[j+1]:c[j];x[j]=r>=2?(a+b+d)/3:b}
+let t=this.t;while(t<n-1){const k=Math.floor(t),f=t-k,a=k<0?this.q:x[k];this.o.push(a+(x[k+1]-a)*f);t+=r}
+this.t=t-n;this.p=c[n-1];this.q=x[n-1];
+if(this.o.length>=640){const o=Float32Array.from(this.o);this.o=[];this.port.postMessage(o,[o.buffer])}return true}}
+registerProcessor("p",P)`;
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([proc], { type: "text/javascript" })));
+  const src = ctx.createMediaStreamSource(stream);
+  const node = new AudioWorkletNode(ctx, "p");
+  node.port.onmessage = ev => onChunk(ev.data);
+  src.connect(node);
+  if (ctx.state === "suspended") await ctx.resume();
+  return { stream, ctx };
+}
+
+function makeWav(chunks) {
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const b = new DataView(new ArrayBuffer(44 + 2 * n));
+  const w = (o, s) => [...s].forEach((ch, i) => b.setUint8(o + i, ch.charCodeAt(0)));
+  w(0, "RIFF"); b.setUint32(4, 36 + 2 * n, true); w(8, "WAVEfmt "); b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 16000, true); b.setUint32(28, 32000, true);
+  b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, "data"); b.setUint32(40, 2 * n, true);
+  let o = 44;
+  for (const c of chunks) for (const v of c) {
+    b.setInt16(o, Math.max(-1, Math.min(1, v)) * 32767, true);
+    o += 2;
+  }
+  return new Blob([b], { type: "audio/wav" });
+}
+
+function stopMic() {
+  const r = recording;
+  if (!r) return;
+  recording = null;
+  r.stream.getTracks().forEach(t => t.stop());
+  r.ctx.close();
+  worker.postMessage({ type: "stop" });
+  $("micBtn").textContent = "● ضبط زنده";
+  $("micBtn").classList.remove("on");
+  setBusy(false);
+  setStatus("ضبط متوقف شد.");
+  if (recAudio.length) {
+    const url = URL.createObjectURL(makeWav(recAudio));
+    const pl = $("player");
+    pl.src = url;
+    pl.style.display = "block";
+    $("saveWavBtn").hidden = false;
+  }
+}
+
+$("micBtn").onclick = async () => {
+  if (recording) { stopMic(); return; }
+  if (!engineReady || !modelLoaded) return;
+  try {
+    recAudio = [];
+    newPara();
+    const { stream, ctx } = await openMic(x => {
+      recAudio.push(x.slice());
+      worker.postMessage({ type: "audio", x }, [x.buffer]);
+    });
+    worker.postMessage({ type: "start", file: MODEL_FILE, lang: currentLang });
+    recording = { stream, ctx };
+    $("micBtn").textContent = "■ توقف";
+    $("micBtn").classList.add("on");
+    $("saveWavBtn").hidden = true;
+    setStatus(`در حال گوش دادن (${currentLang === "fa" ? "فارسی" : "English"})…`);
+  } catch (err) {
+    setStatus(`خطای میکروفون: ${err.message}`);
+  }
+};
+
+$("saveWavBtn").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(makeWav(recAudio));
+  a.download = `tinyasr-enfa-${Date.now()}.wav`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+$("fileInput").onchange = async () => {
+  const f = $("fileInput").files[0];
+  if (!f || !engineReady || !modelLoaded) return;
+  if (recording) stopMic();
+  paras = [[]]; openW = []; tail = [];
+  renderOut();
+  setBusy(true);
+  $("saveWavBtn").hidden = true;
+  const pl = $("player");
+  pl.src = URL.createObjectURL(f);
+  pl.style.display = "block";
+  try {
+    setStatus(`در حال رمزگشایی ${f.name}…`);
+    const tmp = new AudioContext();
+    const dec = await tmp.decodeAudioData(await f.arrayBuffer());
+    await tmp.close();
+    const off = new OfflineAudioContext(1, Math.ceil(dec.duration * 16000), 16000);
+    const s = off.createBufferSource();
+    s.buffer = dec; s.connect(off.destination); s.start();
+    const x = (await off.startRendering()).getChannelData(0).slice();
+    setStatus("در حال تبدیل صوت به متن…");
+    worker.postMessage({ type: "file", file: MODEL_FILE, x, lang: currentLang }, [x.buffer]);
+  } catch (err) {
+    setBusy(false);
+    setStatus(`خطا در خواندن فایل: ${err.message}`);
+  }
+};
+
+async function init() {
+  if (window.isSecureContext && "serviceWorker" in navigator) {
+    try {
+      await navigator.serviceWorker.register("./sw.js");
+      if (!self.crossOriginIsolated) {
+        let tried = false;
+        try { tried = sessionStorage.getItem("tinyasr.coi") === "1"; sessionStorage.setItem("tinyasr.coi", "1"); } catch {}
+        if (!tried) {
+          await navigator.serviceWorker.ready;
+          location.reload();
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn("sw.js:", err);
+    }
+  }
+  const complete = await updateBadge();
+  if (complete) {
+    setStatus("بستهٔ آفلاین پیدا شد — در حال بارگذاری مدل…");
+    ensureEngineAndModel(false);
+  } else {
+    setStatus("برای شروع روی «دانلود و ذخیره برای آفلاین» بزنید (حدود ۳۱ MB، فقط یک‌بار).");
+  }
+}
+init();
+</script>
+</body>
+</html>

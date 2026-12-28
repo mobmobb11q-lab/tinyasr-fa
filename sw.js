@@ -6,7 +6,7 @@
  *
  * Engine code/API: dkaraush/tinyasr (GPL-3.0). Models: TelegramMessenger/TinyASR on Hugging Face.
  */
-const SHELL_VERSION = 'v1';
+const SHELL_VERSION = 'v2';
 const SHELL_CACHE = `tinyasr-fa-shell-${SHELL_VERSION}`;
 const MODEL_CACHE = 'tinyasr-fa-models-v1';
 const HF_BASE = 'https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/';
